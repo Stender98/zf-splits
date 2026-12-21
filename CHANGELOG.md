@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+- Added Hydromancer Velratha as a boss split before Gahz'rilla.
+- Saved runs from older versions are moved to the new split order automatically. Their Velratha split stays empty.
+
 ## 1.1.0
 - Added rare elite tracking for Zerillis, Dustwraith and Sandarr Dunereaver: alerts when spotted, and split rows when killed.
 - Added run categories based on which rares died and in what order, each with its own PB and best segments.

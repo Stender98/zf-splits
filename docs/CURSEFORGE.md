@@ -14,7 +14,8 @@
 | 2 | **Antu'sul** |
 | 3 | **Witch Doctor Zum'rah** |
 | 4 | **Chief Ukorz Sandscalp** |
-| 5 | **Gahz'rilla** |
+| 5 | **Hydromancer Velratha** |
+| 6 | **Gahz'rilla** |
 
 ---
 

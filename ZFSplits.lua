@@ -1,10 +1,12 @@
 -- ZF Splits: speedrun split timer + autosplitter for the Zul'Farrak gold farm.
--- Route: Theka the Martyr -> Antu'sul -> Witch Doctor Zum'rah -> Chief Ukorz Sandscalp -> Gahz'rilla
+-- Route: Theka the Martyr -> Antu'sul -> Witch Doctor Zum'rah -> Chief Ukorz Sandscalp
+--        -> Hydromancer Velratha -> Gahz'rilla
 -- Optional rare elites: Zerillis, Dustwraith, Sandarr Dunereaver. Each combination of
 -- rares killed (and the order they died in) is its own run category with its own PB.
 
 local ADDON_NAME = ...
-local VERSION = "1.1.0"
+local VERSION = "1.2.0"
+local DATA_VERSION = 2   -- 2: Hydromancer Velratha added as split 5, Gahz'rilla moved to 6
 local ZF_INSTANCE_ID = 209   -- Zul'Farrak instance map ID (8th return of GetInstanceInfo)
 local MAX_RUNS = 500
 local NO_RARES = "No rares"
@@ -19,6 +21,7 @@ local BOSSES = {
     { name = "Antu'sul",              match = "antusul",   npc = 8127 },
     { name = "Witch Doctor Zum'rah",  match = "zumrah",    npc = 7271 },
     { name = "Chief Ukorz Sandscalp", match = "ukorz",     npc = 7267 },
+    { name = "Hydromancer Velratha",  match = "velratha",  npc = 7795 },
     { name = "Gahz'rilla",            match = "gahzrilla", npc = 7273 },
 }
 local NUM = #BOSSES
@@ -1224,6 +1227,27 @@ local function RestoreRun()
     end
 end
 
+-- Upgrade saved data from older versions. Not part of DEFAULTS on purpose:
+-- an old database has no dataVersion, and that is how we know to migrate it.
+local function MigrateData()
+    local from = db.dataVersion or 1
+    if from < 2 then
+        -- Version 1 had Gahz'rilla as split 5. Move it to 6; Velratha (5) stays empty.
+        local function shift(r)
+            if r and r.splits and r.splits[5] and not r.splits[6] then
+                r.splits[6] = r.splits[5]
+                r.splits[5] = nil
+            end
+        end
+        for _, r in ipairs(db.runs) do shift(r) end
+        shift(db.current)
+        for id, idx in pairs(db.encounterMap) do
+            if idx == 5 then db.encounterMap[id] = 6 end
+        end
+    end
+    db.dataVersion = DATA_VERSION
+end
+
 ev:SetScript("OnEvent", function(_, event, ...)
     if event == "ADDON_LOADED" then
         if ... ~= ADDON_NAME then return end
@@ -1232,6 +1256,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
         ApplyDefaults(db, DEFAULTS)
         -- Clean up settings from 1.0 (gold tracking, stored PBs)
         db.showGold, db.pb, db.bestSeg = nil, nil, nil
+        MigrateData()
         RebuildStats()
         RestoreRun()
         runStats = stats

@@ -2,7 +2,7 @@
 
 A split timer and autosplitter for the Zul'Farrak farm in WoW Forever.
 
-Route: Theka the Martyr → Antu'sul → Witch Doctor Zum'rah → Chief Ukorz Sandscalp → Gahz'rilla
+Route: Theka the Martyr → Antu'sul → Witch Doctor Zum'rah → Chief Ukorz Sandscalp → Hydromancer Velratha → Gahz'rilla
 
 ## Install
 Copy the `ZFSplits` folder into `World of Warcraft\<forever client folder>\Interface\AddOns\`.
