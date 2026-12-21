@@ -20,14 +20,14 @@ jobs:
     steps:
       - name: Check CurseForge settings
         env:
-          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID || secrets.CURSEFORGE_PROJECT_ID }}
         run: |
           if [ -z "$CF_API_KEY" ]; then
             echo "::error::Missing repository secret CF_API_KEY (CurseForge API token)."
             exit 1
           fi
           if [ -z "$PROJECT_ID" ]; then
-            echo "::error::Missing repository variable CURSEFORGE_PROJECT_ID."
+            echo "::error::Missing CURSEFORGE_PROJECT_ID (add it as a repository variable or secret)."
             exit 1
           fi
 
@@ -39,7 +39,7 @@ jobs:
       - name: Build packager arguments
         id: args
         env:
-          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID || secrets.CURSEFORGE_PROJECT_ID }}
           GAME_VERSION: ${{ vars.CURSEFORGE_GAME_VERSION }}
         run: |
           args="-p $PROJECT_ID"
