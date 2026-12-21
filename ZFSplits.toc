@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: ZF Splits
+## Notes: Speedrun split timer and autosplitter for the Zul'Farrak farm, with rare elite categories.
+## Author: stender98
+## Version: 1.1.0
+## SavedVariables: ZFSplitsDB
+
+ZFSplits.lua

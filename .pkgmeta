@@ -1,0 +1,6 @@
+package-as: ZFSplits
+
+ignore:
+  - docs
+  - .gitignore
+  - .pkgmeta
