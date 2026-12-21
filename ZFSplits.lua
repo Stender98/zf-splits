@@ -5,7 +5,7 @@
 -- rares killed (and the order they died in) is its own run category with its own PB.
 
 local ADDON_NAME = ...
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 local DATA_VERSION = 2   -- 2: Hydromancer Velratha added as split 5, Gahz'rilla moved to 6
 local ZF_INSTANCE_ID = 209   -- Zul'Farrak instance map ID (8th return of GetInstanceInfo)
 local MAX_RUNS = 500
@@ -1384,9 +1384,13 @@ SlashCmdList["ZFSPLITS"] = function(msg)
             tostring(armed), tostring(run and run.overtime)))
         local info = Identify("target")
         if UnitExists("target") then
-            local ok, guid = pcall(UnitGUID, "target")
-            Print(string.format("Target: %s  guid=%s  match=%s", tostring(UnitName("target")),
-                ok and tostring(guid) or "restricted",
+            -- Names and GUIDs can be secret values on newer clients; never let debug output error.
+            local function SafeStr(fn, unit)
+                local ok, s = pcall(function() return string.format("%s", fn(unit)) end)
+                return ok and s or "restricted"
+            end
+            Print(string.format("Target: %s  guid=%s  match=%s", SafeStr(UnitName, "target"),
+                SafeStr(UnitGUID, "target"),
                 info and (info.kind .. ":" .. tostring(info.index or info.key)) or "none"))
         end
     else

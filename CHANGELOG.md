@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- Marked as compatible with WoW Forever 1.60.2 (interface 16002) as well as 1.60.1.
+- `/zfs debug` no longer errors if the game hides a target's name or ID.
+
 ## 1.2.0
 - Added Hydromancer Velratha as a boss split before Gahz'rilla.
 - Saved runs from older versions are moved to the new split order automatically. Their Velratha split stays empty.
