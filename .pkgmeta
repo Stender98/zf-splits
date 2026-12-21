@@ -1,6 +1,11 @@
 package-as: ZFSplits
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 ignore:
   - docs
+  - .github
   - .gitignore
   - .pkgmeta

@@ -46,5 +46,27 @@ A button switches to a plain list of recent runs.
 
 `/zfs debug` also shows your target's ID and what it matches.
 
+## Releasing
+Pushing a version tag runs [.github/workflows/release.yml](.github/workflows/release.yml). It uses the
+[BigWigs packager](https://github.com/BigWigsMods/packager) to build the zip, upload it to CurseForge
+and create a GitHub release, with `CHANGELOG.md` as the release notes.
+
+One-time setup, in the repository's **Settings → Secrets and variables → Actions**:
+
+| Name | Type | Value |
+|---|---|---|
+| `CF_API_KEY` | Secret | Your CurseForge API token (from your CurseForge account's API tokens page) |
+| `CURSEFORGE_PROJECT_ID` | Variable | The Project ID shown on the addon's CurseForge page |
+| `CURSEFORGE_GAME_VERSION` | Variable (optional) | Forces the CurseForge game version if the packager can't detect it from the TOC |
+
+To release:
+1. Update `## Version:` in `ZFSplits.toc` and add an entry to `CHANGELOG.md`.
+2. Commit and push.
+3. Tag the release and push the tag:
+   ```
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+
 ## License
 MIT. See [LICENSE](LICENSE).

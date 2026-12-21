@@ -1,0 +1,56 @@
+name: Release
+
+# Pushing a version tag (for example v1.2.0) builds the addon zip,
+# uploads it to CurseForge and creates a GitHub release.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # lets the packager create the GitHub release
+
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Check CurseForge settings
+        env:
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::error::Missing repository secret CF_API_KEY (CurseForge API token)."
+            exit 1
+          fi
+          if [ -z "$PROJECT_ID" ]; then
+            echo "::error::Missing repository variable CURSEFORGE_PROJECT_ID."
+            exit 1
+          fi
+
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the packager needs tags and history
+
+      - name: Build packager arguments
+        id: args
+        env:
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          GAME_VERSION: ${{ vars.CURSEFORGE_GAME_VERSION }}
+        run: |
+          args="-p $PROJECT_ID"
+          # Optional: force the CurseForge game version, if the packager
+          # can't work it out from the TOC's Interface number.
+          if [ -n "$GAME_VERSION" ]; then
+            args="$args -g $GAME_VERSION"
+          fi
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        with:
+          args: ${{ steps.args.outputs.args }}
