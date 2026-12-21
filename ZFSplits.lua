@@ -5,7 +5,7 @@
 -- rares killed (and the order they died in) is its own run category with its own PB.
 
 local ADDON_NAME = ...
-local VERSION = "1.2.1"
+local VERSION = "1.2.2"
 local DATA_VERSION = 2   -- 2: Hydromancer Velratha added as split 5, Gahz'rilla moved to 6
 local ZF_INSTANCE_ID = 209   -- Zul'Farrak instance map ID (8th return of GetInstanceInfo)
 local MAX_RUNS = 500
@@ -143,22 +143,45 @@ local function NpcIDFromGUID(guid)
     end
 end
 
--- Returns boss/rare info for a unit token, or nil. Safe against restricted values.
-local function Identify(unit)
-    local ok, guid = pcall(UnitGUID, unit)
-    if ok and guid then
-        local ok2, npc = pcall(NpcIDFromGUID, guid)
-        if ok2 and npc and NPCS[npc] then return NPCS[npc] end
+-- Secret values: on the Midnight-based client, the game hides hostile NPC identity
+-- (UnitGUID, UnitName, ...) from addons inside dungeons. A secret can be printed but
+-- not compared or parsed, so treat any secret as "unknown".
+local function IsSecret(v)
+    if issecretvalue then
+        local ok, secret = pcall(issecretvalue, v)
+        return not ok or secret == true
     end
-    local ok3, name = pcall(UnitName, unit)
-    if ok3 and type(name) == "string" then
+    return false
+end
+
+local function Readable(v)
+    if v == nil or IsSecret(v) then return nil end
+    return v
+end
+
+local function CallReadable(fn, ...)
+    if not fn then return nil end
+    local ok, v = pcall(fn, ...)
+    if not ok then return nil end
+    return Readable(v)
+end
+
+-- Returns boss/rare info for a unit token from its real identity, or nil when the
+-- identity is unknown or hidden by the game.
+local function Identify(unit)
+    local guid = CallReadable(UnitGUID, unit)
+    if type(guid) == "string" then
+        local ok, npc = pcall(NpcIDFromGUID, guid)
+        if ok and npc and NPCS[npc] then return NPCS[npc] end
+    end
+    local name = CallReadable(UnitName, unit)
+    if type(name) == "string" then
         return MatchName(name)
     end
 end
 
 local function IsDead(unit)
-    local ok, dead = pcall(UnitIsDead, unit)
-    return ok and dead == true
+    return CallReadable(UnitIsDead, unit) == true
 end
 
 local function InZF()
@@ -467,15 +490,23 @@ local function SyncSavedRecord()
     end
 end
 
+local function KillTime(manual)
+    if state == "running" or state == "paused" then
+        return Elapsed()
+    elseif state == "finished" and (run.overtime or manual) then
+        return OvertimeNow()
+    end
+end
+
 local function RareKilled(key, manual)
     if not run or run.rares[key] then return end
-    local t
-    if state == "running" or state == "paused" then
-        t = Elapsed()
-    elseif state == "finished" and (run.overtime or manual) then
-        t = OvertimeNow()
-    else
-        return
+    local t = KillTime(manual)
+    if not t then return end
+    -- A rare that died while we couldn't tell which one it was: use the time it died,
+    -- not the time its tag was clicked.
+    if manual and run.pendingRareT then
+        t = run.pendingRareT
+        run.pendingRareT = nil
     end
     run.rares[key] = t
     run.seen[key] = true
@@ -498,6 +529,12 @@ local function ClearRare(key)
     UpdateDisplay()
 end
 
+local function Announce(msg)
+    Print("|cffc080ff" .. msg .. "|r")
+    pcall(RaidNotice_AddMessage, RaidWarningFrame, msg, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"])
+    pcall(PlaySound, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
+end
+
 local function RareSeen(key)
     if run and not run.seen[key] then
         run.seen[key] = true
@@ -505,11 +542,57 @@ local function RareSeen(key)
     end
     if db.rareAlert and not alerted[key] then
         alerted[key] = true
-        local msg = "Rare elite spotted: " .. RARES[key].name
-        Print("|cffc080ff" .. msg .. "|r")
-        pcall(RaidNotice_AddMessage, RaidWarningFrame, msg, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"])
-        pcall(PlaySound, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
+        Announce("Rare elite spotted: " .. RARES[key].name)
     end
+end
+
+-- After Gahz'rilla, a rare could be Dustwraith or Sandarr and the game won't say which.
+local function AmbiguousSeen()
+    for _, k in ipairs(POST_GAHZ) do
+        if run and not run.rares[k] then run.seen[k] = true end
+    end
+    UpdateDisplay()
+    if db.rareAlert and not alerted.ambiguous then
+        alerted.ambiguous = true
+        Announce("Rare elite spotted: Dustwraith or Sandarr")
+    end
+end
+
+local function AmbiguousKilled()
+    if not run then return end
+    local t = KillTime(false)
+    if not t then return end
+    run.pendingRareT = t
+    db.current = run
+    Announce("Rare elite killed - click the Dustwraith or Sandarr tag")
+    Print("Click the tag of the rare you killed. It will be recorded at " .. FormatTime(t) .. ".")
+end
+
+-- When the game hides who a unit is, guess the rare from its classification and
+-- where you are in the route:
+--   no boss killed yet          -> Zerillis
+--   before Gahz'rilla           -> Dustwraith (next to Zum'rah)
+--   after Gahz'rilla            -> Dustwraith or Sandarr (whichever is still missing,
+--                                  otherwise ambiguous)
+local function InferRare(unit)
+    local c = CallReadable(UnitClassification, unit)
+    if c ~= "rare" and c ~= "rareelite" then return nil end
+    local splits = run and run.splits or {}
+    local rares = run and run.rares or {}
+    local anyBoss = false
+    for i = 1, NUM do
+        if splits[i] then anyBoss = true; break end
+    end
+    if not anyBoss then
+        return { kind = "rare", key = "zerillis", inferred = true }
+    elseif not splits[NUM] then
+        return { kind = "rare", key = "dustwraith", inferred = true }
+    elseif rares.dustwraith and not rares.sandarr then
+        return { kind = "rare", key = "sandarr", inferred = true }
+    elseif rares.sandarr and not rares.dustwraith then
+        return { kind = "rare", key = "dustwraith", inferred = true }
+    end
+    return { kind = "rare", ambiguous = true, inferred = true }
 end
 
 ---------------------------------------------------------------------------
@@ -544,17 +627,44 @@ local function OnCombatLog()
     end
 end
 
--- Seen / dead checks on a unit token (target, mouseover, nameplateN, focus).
-local function ScanUnit(unit)
+-- Rares seen alive, per unit token. A kill only counts for a unit we saw alive,
+-- so targeting an old corpse later can't record a wrong rare.
+local liveRare = {}
+
+local function RareDied(info)
+    if info.ambiguous then AmbiguousKilled() else RareKilled(info.key) end
+end
+
+-- Seen / dead checks on a unit token (target, mouseover, nameplateN).
+-- seenOnly: the token can change silently (mouseover), so never count deaths from it.
+local function ScanUnit(unit, seenOnly)
     if not wasInZF then return end
-    local info = Identify(unit)
-    if not info then return end
-    if info.kind == "rare" then RareSeen(info.key) end
-    if IsDead(unit) then NpcDied(info) end
+    local info = Identify(unit) or InferRare(unit)
+    if not info then
+        liveRare[unit] = nil
+        return
+    end
+    local dead = IsDead(unit)
+    if info.kind == "boss" then
+        if dead then NpcDied(info) end
+        return
+    end
+    if dead then
+        local was = liveRare[unit]
+        liveRare[unit] = nil
+        if was and not seenOnly then
+            RareDied(was)
+        elseif not info.inferred and not seenOnly then
+            RareKilled(info.key)
+        end
+        return
+    end
+    if not seenOnly and not liveRare[unit] then liveRare[unit] = info end
+    if info.ambiguous then AmbiguousSeen() else RareSeen(info.key) end
 end
 
 local function IsWatchedUnit(unit)
-    return unit == "target" or unit == "mouseover" or unit == "focus"
+    return unit == "target"
         or (type(unit) == "string" and string.sub(unit, 1, 9) == "nameplate")
 end
 
@@ -1283,29 +1393,35 @@ ev:SetScript("OnEvent", function(_, event, ...)
 
     elseif event == "ENCOUNTER_END" then
         local encounterID, encounterName, _, _, success = ...
-        if success == 1 then OnBossKilled(encounterID, encounterName) end
+        if Readable(success) == 1 then OnBossKilled(Readable(encounterID), Readable(encounterName)) end
 
     elseif event == "BOSS_KILL" then
         local encounterID, encounterName = ...
-        OnBossKilled(encounterID, encounterName)
+        OnBossKilled(Readable(encounterID), Readable(encounterName))
 
     elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
         if wasInZF then pcall(OnCombatLog) end
 
     elseif event == "PLAYER_TARGET_CHANGED" then
+        liveRare.target = nil
         ScanUnit("target")
 
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
-        ScanUnit("mouseover")
+        ScanUnit("mouseover", true)
 
-    elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
-        ScanUnit((...))
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        local unit = ...
+        liveRare[unit] = nil
+        ScanUnit(unit)
+
+    elseif event == "NAME_PLATE_UNIT_REMOVED" then
+        local unit = ...
+        ScanUnit(unit)          -- counts the kill if it was removed because it died
+        liveRare[unit] = nil
 
     elseif event == "UNIT_HEALTH" then
         local unit = ...
-        if wasInZF and IsWatchedUnit(unit) and IsDead(unit) then
-            NpcDied(Identify(unit))
-        end
+        if wasInZF and IsWatchedUnit(unit) then ScanUnit(unit) end
     end
 end)
 
@@ -1321,7 +1437,9 @@ SafeRegister("UPDATE_MOUSEOVER_UNIT")
 SafeRegister("NAME_PLATE_UNIT_ADDED")
 SafeRegister("NAME_PLATE_UNIT_REMOVED")
 SafeRegister("UNIT_HEALTH")
-if CombatLogGetCurrentEventInfo then
+-- The combat log is closed to addons on clients with secret values (Midnight-based,
+-- including WoW Forever); registering it there is a forbidden action.
+if CombatLogGetCurrentEventInfo and not issecretvalue then
     SafeRegister("COMBAT_LOG_EVENT_UNFILTERED")
 end
 
@@ -1382,16 +1500,37 @@ SlashCmdList["ZFSPLITS"] = function(msg)
         Print(string.format("Zone: %s (%s) instanceID=%s  inZF=%s  state=%s  armed=%s  overtime=%s",
             tostring(name), tostring(instType), tostring(instID), tostring(InZF()), state,
             tostring(armed), tostring(run and run.overtime)))
-        local info = Identify("target")
         if UnitExists("target") then
-            -- Names and GUIDs can be secret values on newer clients; never let debug output error.
-            local function SafeStr(fn, unit)
-                local ok, s = pcall(function() return string.format("%s", fn(unit)) end)
-                return ok and s or "restricted"
+            -- What the game lets addons read about the target. "secret" means hidden:
+            -- the value can be shown but not compared, so it can't be used for detection.
+            local function Probe(label, fn, ...)
+                if not fn then return label .. "=n/a" end
+                local ok, v = pcall(fn, ...)
+                if not ok then return label .. "=error" end
+                if IsSecret(v) then
+                    local ok2, s = pcall(string.format, "%s", v)
+                    return label .. "=secret(" .. (ok2 and s or "?") .. ")"
+                end
+                return label .. "=" .. tostring(v)
             end
-            Print(string.format("Target: %s  guid=%s  match=%s", SafeStr(UnitName, "target"),
-                SafeStr(UnitGUID, "target"),
-                info and (info.kind .. ":" .. tostring(info.index or info.key)) or "none"))
+            Print("Target: " .. Probe("name", UnitName, "target") .. "  " .. Probe("guid", UnitGUID, "target"))
+            Print("  " .. table.concat({
+                Probe("class", UnitClassification, "target"),
+                Probe("type", UnitCreatureType, "target"),
+                Probe("level", UnitLevel, "target"),
+                Probe("dead", UnitIsDead, "target"),
+            }, "  "))
+            local hidden = C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret
+            Print("  " .. Probe("identityHidden", hidden, "target") .. "  " .. Probe("inCombat", UnitAffectingCombat, "player"))
+            local known = Identify("target")
+            local guess = not known and InferRare("target")
+            local match = "none"
+            if known then
+                match = known.kind .. ":" .. tostring(known.index or known.key)
+            elseif guess then
+                match = "guess:" .. (guess.ambiguous and "dustwraith/sandarr" or guess.key)
+            end
+            Print("  match=" .. match)
         end
     else
         Print("v" .. VERSION .. " commands:")

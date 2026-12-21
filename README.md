@@ -89,6 +89,19 @@ You can kill bosses in a different order, and each one still gets its split. The
 - **After Gahz'rilla**, the main timer stops and the run is saved. A small grey counter (for example `+0:42.3 check for Dustwraith / Sandarr`) keeps running while you look around. Rare kills during that time are added to the run you just saved. The counter stops when you leave the instance, kill both, or press **End**.
 - If a kill isn't picked up, left-click the rare's tag to mark it killed. Right-click it to clear it.
 
+#### How rares are recognised
+
+Inside dungeons, WoW Forever hides which NPC a unit is from addons. Its name and ID come through as hidden "secret values". So ZF Splits recognises a rare by its **rare elite** status and **where you are in the route**:
+
+| When you meet a rare elite | It's counted as |
+|---|---|
+| Before any boss is dead | Zerillis |
+| After the first boss, before Gahz'rilla | Dustwraith (next to Zum'rah) |
+| After Gahz'rilla, with one of the two already killed | The other one |
+| After Gahz'rilla, with neither killed yet | You're asked to click the **Dustwraith** or **Sandarr** tag. The kill is recorded at the time it died, not when you click. |
+
+A kill only counts for a rare the addon saw alive, on a nameplate or as your target, so looting an old corpse never records a kill.
+
 ### Categories
 
 Each run is filed by the rares that died, in the order they died:
@@ -140,7 +153,7 @@ Open with **O** or `/zfs options`:
 | `/zfs options` | Open the options |
 | `/zfs lock` | Lock or unlock the window |
 | `/zfs scale <0.5-2>` | Set the window scale |
-| `/zfs debug` | Show zone and target info, for bug reports |
+| `/zfs debug` | Show zone info, and what the game lets the addon read about your target, for bug reports |
 
 ## Troubleshooting
 
@@ -154,7 +167,7 @@ Check that **Auto-start** is on in Options. If **Wait for first pull** is on, th
 Use `/zfs split` for a boss, or click the rare's tag. Then please [report it](#bug-reports) so it can be fixed.
 
 **Does it work in other languages?**
-Mostly. Bosses and rares are recognised by their creature IDs, which are the same in every language, with name matching as a backup. The name matching only knows the English names, so on other clients the backup won't help, and a kill could occasionally be missed. It has only been tested on the English client.
+It should. Bosses are recognised by the game's boss-kill events, and rares by their rare elite status and your position in the route, and neither depends on names. It has only been tested on the English client.
 
 **Is this allowed by Blizzard?**
 Yes. ZF Splits only reads game events and shows timers. It never moves, targets, casts or loots for you, and it uses only the standard addon API.

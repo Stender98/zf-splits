@@ -92,7 +92,7 @@ Each category has its **own personal best and best segments**, so a full rare cl
 | `/zfs options` | Open the options |
 | `/zfs lock` | Lock or unlock the window position |
 | `/zfs scale <0.5-2>` | Set the window scale |
-| `/zfs debug` | Show zone and target info, for bug reports |
+| `/zfs debug` | Show zone info, and what the game lets the addon read about your target, for bug reports |
 
 ---
 
@@ -100,9 +100,9 @@ Each category has its **own personal best and best segments**, so a full rare cl
 
 > ✅ **Read-only and ToS-friendly.** ZF Splits only reads game events and shows timers. It never plays, moves, targets or loots for you.
 
-- Boss kills are detected through the game's **encounter events**. Rare elites are detected through **nameplates, your target, your mouseover** and the **combat log** where the game allows it.
+- Boss kills are detected through the game's **encounter events**.
+- Inside dungeons, WoW Forever hides which NPC a unit is from addons. Rares are therefore recognised by their **rare elite status and your position in the route**: before the first boss means Zerillis, before Gahz'rilla means Dustwraith. After Gahz'rilla, a rare is recorded automatically if only one is still missing; otherwise you're asked to click the right tag, and the kill keeps the time it died.
 - If a kill is ever missed, use `/zfs split` or click the rare's tag.
-- Boss and rare names are matched in **English**. Other client languages may need manual splits for now.
 
 ---
 
