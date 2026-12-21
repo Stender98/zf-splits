@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="ZF Splits logo" width="256">
+</p>
+
 # ZF Splits
 
 A split timer and autosplitter for the Zul'Farrak farm in WoW Forever.
